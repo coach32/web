@@ -1,0 +1,61 @@
+name: Deploy Cardboard Kings to Hostinger
+
+# Manual-dispatch only. Switch to `push` once the FTP secrets are configured
+# and you have seen a successful run:
+#
+# on:
+#   push:
+#     branches: [main]
+#     paths: ['cardboard-kings/**']
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cardboard-kings
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: cardboard-kings/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Strip source maps
+        run: find dist -name '*.map' -delete
+
+      - name: Verify build output
+        run: |
+          test -f dist/index.html
+          test -f dist/.htaccess
+
+      - name: Check FTP secrets are present
+        env:
+          SERVER: ${{ secrets.HOSTINGER_FTP_SERVER }}
+        run: |
+          if [ -z "$SERVER" ]; then
+            echo "::error::HOSTINGER_FTP_SERVER is not set. See cardboard-kings/DEPLOY-HOSTINGER.md section 5."
+            exit 1
+          fi
+
+      - name: Deploy to Hostinger over FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.HOSTINGER_FTP_SERVER }}
+          username: ${{ secrets.HOSTINGER_FTP_USERNAME }}
+          password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          local-dir: ./cardboard-kings/dist/
+          # Addon domains live at /domains/<domain>/public_html/ instead.
+          server-dir: /public_html/
+          dangerous-clean-slate: false

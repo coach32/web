@@ -1,0 +1,77 @@
+# ==========================================================
+# Cardboard Kings — Apache config for Hostinger shared hosting
+# Deploy this file alongside index.html inside public_html/
+# ==========================================================
+
+# ---- HTTPS ----
+# Hostinger provisions a free SSL certificate automatically. Prefer the
+# hPanel toggle (Websites -> Security -> SSL -> Force HTTPS) over the rules
+# below. Only uncomment these if you are not using that toggle AND the
+# certificate is already active, otherwise the site will redirect to a
+# broken https:// URL.
+#
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} !=on
+#   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# </IfModule>
+
+# ---- SPA routing ----
+# The app currently uses HashRouter, so deep links look like /#/shop and work
+# without rewrites. These rules keep real paths (/shop) working too, so the
+# site stays correct if the router is switched to BrowserRouter later.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Never rewrite files or directories that actually exist on disk.
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Everything else is handled by the React router.
+  RewriteRule . /index.html [L]
+</IfModule>
+
+# ---- Compression ----
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+  AddOutputFilterByType DEFLATE application/javascript application/x-javascript
+  AddOutputFilterByType DEFLATE application/json application/xml
+  AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# ---- Caching ----
+# Vite fingerprints filenames (index-f8e14ff1.js), so hashed assets are safe
+# to cache for a year. index.html must never be cached or visitors will keep
+# loading the previous deploy's asset references.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css                "access plus 1 year"
+  ExpiresByType application/javascript  "access plus 1 year"
+  ExpiresByType image/svg+xml           "access plus 1 year"
+  ExpiresByType image/webp              "access plus 1 year"
+  ExpiresByType image/png               "access plus 1 year"
+  ExpiresByType image/jpeg              "access plus 1 year"
+  ExpiresByType font/woff2              "access plus 1 year"
+  ExpiresByType text/html               "access plus 0 seconds"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css|svg|png|jpg|jpeg|webp|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.(html)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+
+  # ---- Security headers ----
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>
+
+# ---- Misc ----
+Options -Indexes
+ErrorDocument 404 /index.html
